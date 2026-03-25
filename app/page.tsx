@@ -1,65 +1,156 @@
-import Image from "next/image";
+import { useEffect, useState } from "react";
+import { BsX } from "react-icons/bs";
 
-export default function Home() {
-  return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
+type Item = {
+    id: string;
+    content: string;
+    isComplete: boolean;
+};
+
+function useTodo() {
+    const [list, setList] = useLocalStorage<Item[]>("todo", []);
+
+    const hasCompleted = list.some((task) => task.isComplete);
+
+    function handleAddTask(e: React.FormEvent<HTMLFormElement>) {
+        e.preventDefault();
+
+        const formData = new FormData(e.currentTarget);
+        const value = (formData.get("task") as string)?.trim();
+        if (!value) return; // prevent adding empty tasks
+
+        const id = crypto.randomUUID();
+
+        setList((prev) => [...prev, { id, content: value, isComplete: false }]);
+
+        e.currentTarget.reset();
+    }
+
+    function handleDeleteTask(id: string) {
+        setList((prev) => prev.filter((el) => el.id !== id));
+    }
+
+    function handleCompleteTask(id: string) {
+        setList((prev) =>
+            prev.map((el) =>
+                el.id === id ? { ...el, isComplete: !el.isComplete } : el,
+            ),
+        );
+    }
+    function handleClearComplete() {
+        setList((prev) => prev.filter((el) => !el.isComplete));
+    }
+
+    return {
+        hasCompleted,
+        list,
+        setList,
+        handleAddTask,
+        handleDeleteTask,
+        handleCompleteTask,
+        handleClearComplete,
+    };
+}
+
+function useLocalStorage<T>(key: string, intialValue: T) {
+    const [list, setList] = useState<T>(() => {
+        try {
+            const storage = localStorage.getItem(key);
+            return storage ? JSON.parse(storage) : intialValue;
+        } catch (error) {
+            return intialValue;
+        }
+    });
+
+    useEffect(() => {
+        try {
+            localStorage.setItem(key, JSON.stringify(list));
+        } catch (error) {
+            console.log(error);
+        }
+    }, [key, list]);
+
+    return [list, setList] as const;
+}
+
+export default function App() {
+    const {
+        handleAddTask,
+        handleClearComplete,
+        handleCompleteTask,
+        handleDeleteTask,
+        hasCompleted,
+        list,
+        setList,
+    } = useTodo();
+
+    return (
+        <main className="max-w-md mx-auto bg-white shadow-lg rounded-lg overflow-hidden mt-16 p-8 flex flex-col gap-4 items-end">
+            <h1 className="text-gray-800 font-bold text-3xl w-full">
+                ToDo List
+            </h1>
+
+            <form
+                onSubmit={handleAddTask}
+                aria-label="Add task form"
+                className="flex items-center border-b-2 border-teal-500 py-2 w-full"
             >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
-  );
+                <input
+                    aria-label="Task name"
+                    name="task"
+                    className="appearance-none bg-transparent border-none w-full text-gray-700 mr-3 py-1 px-2 leading-tight focus:outline-none"
+                    type="text"
+                    placeholder="Add a task"
+                />
+
+                <button
+                    type="submit"
+                    className="flex-shrink-0 bg-teal-500 hover:bg-teal-700 transition-colors text-sm text-white py-2 px-4 rounded-2xl cursor-pointer"
+                >
+                    Add
+                </button>
+            </form>
+
+            <ul className="divide-y divide-gray-200 w-full">
+                {list.map((el) => (
+                    <li className="py-4" key={el.id}>
+                        <div className="flex items-center justify-between">
+                            <label className="text-gray-900 flex items-center gap-2 grow">
+                                <input
+                                    type="checkbox"
+                                    className="h-4 w-4 text-teal-600 focus:ring-teal-500 border-gray-300 rounded cursor-pointer"
+                                    checked={el.isComplete}
+                                    onChange={() => handleCompleteTask(el.id)}
+                                />
+                                <span
+                                    className={`text-lg font-medium ${
+                                        el.isComplete ? "line-through" : ""
+                                    }`}
+                                >
+                                    {el.content}
+                                </span>
+                            </label>
+
+                            <button
+                                onClick={() => handleDeleteTask(el.id)}
+                                className="cursor-pointer text-gray-600 hover:scale-110 transition-transform"
+                                aria-label="delete task"
+                            >
+                                <BsX className="size-7" />
+                            </button>
+                        </div>
+                    </li>
+                ))}
+            </ul>
+
+            {hasCompleted && (
+                <button
+                    className="flex-shrink-0 bg-teal-500 hover:bg-teal-700 transition-colors text-sm text-white py-2 px-4 rounded-2xl cursor-pointer"
+                    onClick={handleClearComplete}
+                >
+                    Clear complete
+                </button>
+            )}
+        </main>
+    );
 }
